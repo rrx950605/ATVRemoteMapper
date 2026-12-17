@@ -1,0 +1,12 @@
+.build/
+.swiftpm/
+.DS_Store
+*.app/
+*.dmg
+*.pkg
+*.p12
+*.mobileprovision
+.env*
+config.json
+*.log
+xcuserdata/

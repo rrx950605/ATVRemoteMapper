@@ -1,0 +1,15 @@
+{
+  "deviceNameContains":["Siri Remote","Apple TV Remote"],
+  "mouseStep":60,"wheelStep":4,"volumeControl":"system","quickPasswordDestination":"passwordField",
+  "touchMouse":{"enabled":true,"fullSwipePixels":420,"minDelta":1,"idleResetSeconds":0.25,"invertX":false,"invertY":true},
+  "gameController":{"enabled":false,"mouseStick":"left","mouseSpeed":8,"deadZone":0.16,"invertY":false,"precisionMouseSpeed":3,"rightStickScrollSpeed":24},
+  "mappings":{
+    "12:48=1":{"type":"none"},
+    "12:96=1.long":{"type":"toggleTouchMouse"},
+    "12:128=1.long":{"type":"mouseClick","button":"right"},
+    "12:205=1.double":{"type":"none"},
+    "12:205=1.long":{"type":"none"},
+    "gc:up":{"type":"key","key":"up"},"gc:down":{"type":"key","key":"down"},
+    "gc:left":{"type":"key","key":"left"},"gc:right":{"type":"key","key":"right"}
+  }
+}
