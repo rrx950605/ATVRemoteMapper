@@ -1,0 +1,83 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+umask 077
+[[ $EUID -eq 0 && "${3:-/}" == / ]] || exit 2
+source_dir=$(cd "$(dirname "$0")" && pwd)
+tool=/Applications/PacketLogger.app/Contents/Resources/packetlogger
+[[ -f "$tool" && ! -L "$tool" ]] || { echo "Install Apple PacketLogger in /Applications first." >&2; exit 1; }
+base='/Library/Application Support/ATVRemoteMapperMicrophone'
+driver='/Library/Audio/Plug-Ins/HAL/SiriRemoteMic.driver'
+label='org.ish-lab.ATVRemoteMapper.microphone'
+plist="/Library/LaunchDaemons/$label.plist"
+[[ ! -L "$base" && ! -L "$driver" && ! -L "$plist" && ! -e "$base" && ! -e "$driver" && ! -e "$plist" ]] || {
+    echo "Existing microphone installation found; refusing to overwrite it." >&2; exit 1;
+}
+stage=$(/usr/bin/mktemp -d '/Library/Application Support/.ATVRemoteMic-install.XXXXXX')
+installed=0
+driver_installed=0
+plist_installed=0
+
+cleanup() {
+    result=$?
+    trap - EXIT INT TERM HUP
+    if [[ $result -ne 0 && $installed -eq 1 ]]; then
+        echo "Installation failed; rolling back the new microphone components." >&2
+        /bin/launchctl bootout "system/$label" 2>/dev/null || true
+        if ! "$base/microphone-service" --cleanup; then
+            echo "Bluetooth restoration needs attention. State backup retained in $base/State." >&2
+        else
+            /bin/rm -rf "$base"
+        fi
+        [[ $plist_installed -eq 0 ]] || /bin/rm -f "$plist"
+        [[ $driver_installed -eq 0 ]] || /bin/rm -rf "$driver"
+        /usr/bin/killall coreaudiod 2>/dev/null || true
+    fi
+    /bin/rm -rf "$stage"
+    exit "$result"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
+for item in microphone-service drop-audio-user srm_router; do
+    /usr/bin/ditto "$source_dir/$item" "$stage/$item"
+    /usr/bin/codesign --verify --strict -R '=anchor apple generic and certificate leaf[subject.OU] = "BM5BF72P7F"' "$stage/$item"
+    /bin/chmod 755 "$stage/$item"
+done
+/bin/cp "$tool" "$stage/packetlogger"
+/usr/bin/codesign --verify --strict -R '=identifier "com.apple.packetlogger" and anchor apple' "$stage/packetlogger"
+/bin/chmod 755 "$stage/packetlogger"
+/usr/bin/ditto "$source_dir/SiriRemoteMic.driver" "$stage/SiriRemoteMic.driver"
+/usr/bin/codesign --verify --deep --strict -R '=anchor apple generic and certificate leaf[subject.OU] = "BM5BF72P7F"' "$stage/SiriRemoteMic.driver"
+"$source_dir/detect" > "$stage/config.json"
+touch "$stage/.public-voice"
+/bin/cp "$source_dir/microphone-launchd.plist" "$stage/service.plist"
+/usr/bin/plutil -lint "$stage/service.plist"
+/usr/sbin/chown -R root:wheel "$stage"
+/bin/chmod -R a+rX "$stage/SiriRemoteMic.driver"
+/bin/chmod 755 "$stage"
+/bin/chmod 600 "$stage/config.json"
+/bin/chmod 644 "$stage/service.plist"
+/bin/mv "$stage" "$base"
+installed=1
+/bin/mv "$base/SiriRemoteMic.driver" "$driver"
+driver_installed=1
+/bin/mv "$base/service.plist" "$plist"
+plist_installed=1
+/bin/launchctl bootstrap system "$plist"
+/bin/sleep 2
+echo "Restarting CoreAudio. TV audio may pause briefly."
+/usr/bin/killall coreaudiod
+
+high=0
+for ((second=1; second<=30; second++)); do
+    /bin/sleep 1
+    cpu=$(/bin/ps -A -o %cpu,comm | /usr/bin/awk '/\/coreaudiod$/{total+=$1} END{printf "%d", total+0}')
+    echo "Audio stability check ${second}/30: coreaudiod ${cpu}% CPU"
+    if [[ $cpu -ge 85 ]]; then high=$((high+1)); else high=0; fi
+    [[ $high -lt 3 ]] || { echo "Sustained high audio CPU; reverting." >&2; exit 1; }
+done
+/bin/launchctl print "system/$label" | /usr/bin/grep -q 'state = running'
+"$base/microphone-service" --devices | /usr/bin/grep -F 'SiriRemoteMic_UID'
+echo "Microphone installed. Other audio plugins were not changed."

@@ -1,0 +1,5 @@
+# Optional microphone (GPLv3)
+
+Adapted 2026-12-18 from https://github.com/HOLODATA-COM/SiriRemoteForge (4c65969c71c5f3c81cfa55b5ec3b9efb5658be32), including the BlackHole-derived HAL (see mic/driver/vendor/BlackHole-LICENSE.txt). Changes include remote-only I/O, a private ring, fragmented voice reassembly, demand-based service, address discovery and separate installation. Opus 1.6.1 is statically linked (Opus-LICENSE.txt). Apple PacketLogger is not included.
+
+From the repository root on Apple Silicon with Xcode, install Homebrew opus 1.6.1 or build the supplied opus-1.6.1.tar.gz using ./configure --disable-shared --prefix=... and make install. Set OPUS_PREFIX to the installation prefix. Run bash Microphone/build.sh for a local build and synthetic tests. Outputs in .build/voice. For distribution set APP_IDENTITY, INSTALLER_IDENTITY and NOTARY_PROFILE, replace the signing team check in install with your own team, run ./package-local.sh, bash Microphone/build.sh then bash Microphone/package.sh. Do not run install or remove manually.

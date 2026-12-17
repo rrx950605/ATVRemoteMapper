@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+[[ $EUID -eq 0 ]] || { echo "Administrator authorization is required." >&2; exit 2; }
+base='/Library/Application Support/ATVRemoteMapperMicrophone'
+label='org.ish-lab.ATVRemoteMapper.microphone'
+[[ "${3:-/}" == / && -f "$base/.public-voice" && -x "$base/microphone-service" ]] || { echo "Microphone helper is not installed."; exit 1; }
+/bin/launchctl bootout "system/$label" 2>/dev/null || true
+"$base/microphone-service" --cleanup
+/bin/rm -f "/Library/LaunchDaemons/$label.plist"
+/bin/rm -rf '/Library/Audio/Plug-Ins/HAL/SiriRemoteMic.driver' "$base"
+/usr/bin/killall coreaudiod
+echo "Siri Remote Mic removed. Other audio plugins and mapper settings were not changed."
